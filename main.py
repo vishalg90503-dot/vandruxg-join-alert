@@ -1,4 +1,7 @@
+
 import os
+import logging
+
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -6,12 +9,16 @@ from telegram.ext import (
     ContextTypes
 )
 
+logging.basicConfig(level=logging.INFO)
+
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHANNEL_ID = os.environ["CHANNEL_ID"]
 
 
-async def new_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
-
+async def member_update(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
     event = update.chat_member
 
     if not event:
@@ -20,17 +27,16 @@ async def new_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
     old = event.old_chat_member.status
     new = event.new_chat_member.status
 
+    user = event.new_chat_member.user
+
+    username = (
+        f"@{user.username}"
+        if user.username else "Not available"
+    )
+
     if old in ("left", "kicked") and new in (
         "member", "administrator", "creator"
     ):
-
-        user = event.new_chat_member.user
-
-        username = (
-            f"@{user.username}"
-            if user.username else "Not available"
-        )
-
         message = (
             "🎉 NEW MEMBER JOINED!\n\n"
             f"👤 Name: {user.full_name}\n"
@@ -39,10 +45,24 @@ async def new_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "💜 Welcome to VANDRUXG'S GIVEAWAY!"
         )
 
-        await context.bot.send_message(
-            chat_id=CHANNEL_ID,
-            text=message
+    elif old in (
+        "member", "administrator", "creator"
+    ) and new in ("left", "kicked"):
+
+        message = (
+            "👋 MEMBER LEFT!\n\n"
+            f"👤 Name: {user.full_name}\n"
+            f"🔗 Username: {username}\n"
+            f"🆔 ID: {user.id}"
         )
+
+    else:
+        return
+
+    await context.bot.send_message(
+        chat_id=CHANNEL_ID,
+        text=message
+    )
 
 
 def main():
@@ -50,7 +70,7 @@ def main():
 
     app.add_handler(
         ChatMemberHandler(
-            new_member,
+            member_update,
             ChatMemberHandler.CHAT_MEMBER
         )
     )
@@ -62,3 +82,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
